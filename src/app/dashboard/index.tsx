@@ -13,6 +13,11 @@ import {
 } from "react-native";
 import { supabase } from "../../../lib/supabase";
 import { ThemeContext } from "../../context/ThemeContext";
+// [BARU] Hook akses perangkat: Location (expo-location) & Calendar (expo-calendar)
+import {
+  addBookingToCalendar,
+  getCurrentAddress,
+} from "../../hooks/useDeviceAccess";
 
 interface CleanerItem {
   id: string;
@@ -149,7 +154,8 @@ export default function UserDashboard() {
   };
 
   // ===================================================
-  // 2. HANDLER SEWA CLEANER (INSERT KE TABEL BOOKINGS + OPTIMISTIC UI)
+  // 2. HANDLER SEWA CLEANER
+  //    (LOCATION -> INSERT BOOKINGS -> CALENDAR + OPTIMISTIC UI)
   // ===================================================
   const handleHireCleaner = async (cleaner: CleanerItem) => {
     if (!cleaner.is_available || hiringId || !userId) return;
@@ -172,13 +178,18 @@ export default function UserDashboard() {
     );
 
     try {
+      // [BARU] 1. LOCATION: ambil alamat asli perangkat (null jika ditolak/gagal)
+      const address = (await getCurrentAddress()) ?? "Alamat tidak diketahui";
+      const scheduledAt = new Date();
+
+      // 2. INSERT booking dengan alamat dari GPS
       const { error } = await supabase.from("bookings").insert([
         {
           user_id: userId,
           service_id: defaultService.id,
           cleaner_id: cleaner.id,
-          scheduled_at: new Date().toISOString(),
-          address: "Alamat Pelanggan",
+          scheduled_at: scheduledAt.toISOString(),
+          address,
           notes: "Pemesanan langsung dari Dashboard",
           total_price: defaultService.price,
           status: "pending",
@@ -187,7 +198,21 @@ export default function UserDashboard() {
 
       if (error) throw error;
 
-      Alert.alert("Berhasil!", `Berhasil menyewa ${cleaner.name}.`);
+      // [BARU] 3. CALENDAR: tambahkan jadwal setelah insert sukses
+      // (tidak menggagalkan booking jika permission ditolak)
+      const savedToCalendar = await addBookingToCalendar({
+        cleanerName: cleaner.name,
+        address,
+        startDate: scheduledAt,
+      });
+
+      Alert.alert(
+        "Berhasil!",
+        `Berhasil menyewa ${cleaner.name}.\nAlamat: ${address}\n` +
+          (savedToCalendar
+            ? "Jadwal ditambahkan ke kalender."
+            : "Jadwal tidak ditambahkan ke kalender."),
+      );
     } catch (err: any) {
       // Rollback jika gagal menyimpan ke database
       setCleanersList((prev) =>
