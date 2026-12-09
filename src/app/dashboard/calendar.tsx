@@ -1,6 +1,7 @@
-import * as Calendar from "expo-calendar";
+import * as Calendar from "expo-calendar/legacy";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function DashboardCalendar() {
   const [message, setMessage] = useState("");
@@ -39,13 +40,13 @@ export default function DashboardCalendar() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Jadwal Kegiatan</Text>
       <Pressable style={styles.button} onPress={addEvent}>
         <Text style={styles.buttonText}>Tambah ke Kalender</Text>
       </Pressable>
       {message !== "" && <Text style={styles.message}>{message}</Text>}
-    </View>
+    </SafeAreaView>
   );
 }
 

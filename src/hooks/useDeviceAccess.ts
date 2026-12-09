@@ -1,4 +1,4 @@
-import * as Calendar from "expo-calendar";
+import * as Calendar from "expo-calendar/legacy";
 import * as Location from "expo-location";
 
 // Ambil alamat perangkat. Return null jika permission ditolak / gagal.

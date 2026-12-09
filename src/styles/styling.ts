@@ -271,3 +271,152 @@ export const dashboardStyles = StyleSheet.create({
     fontWeight: "600",
   },
 });
+// ===================================================
+// 3. CLEANER INFO PAGE STYLES (Dipakai oleh cleaner-info.tsx)
+// ===================================================
+export const cleanerInfoStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 12,
+    marginBottom: 20,
+  },
+  backButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginRight: 12,
+  },
+  backButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  pageTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  profileCard: {
+    padding: 20,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  avatarCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#007AFF",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+    marginBottom: 12,
+  },
+  avatarText: {
+    color: "#FFFFFF",
+    fontSize: 26,
+    fontWeight: "700",
+  },
+  cleanerName: {
+    fontSize: 22,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 6,
+  },
+  bioText: {
+    fontSize: 14,
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 14,
+  },
+  statusBadge: {
+    alignSelf: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  sectionCard: {
+    padding: 18,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 12,
+  },
+  detailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 8,
+  },
+  detailLabel: {
+    fontSize: 14,
+  },
+  detailValue: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  priceHighlight: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#38A169",
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#E2E8F0",
+    marginVertical: 4,
+  },
+  confirmButton: {
+    width: "100%",
+    paddingVertical: 16,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#38A169",
+  },
+  confirmButtonDisabled: {
+    backgroundColor: "#A0AEC0",
+  },
+  confirmButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  datePickerButton: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  datePickerLabel: {
+    fontSize: 14,
+  },
+  datePickerValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#007AFF",
+  },
+});

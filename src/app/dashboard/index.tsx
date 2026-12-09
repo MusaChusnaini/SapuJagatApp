@@ -2,22 +2,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   RefreshControl,
   SafeAreaView,
   ScrollView,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { supabase } from "../../../lib/supabase";
 import { ThemeContext } from "../../context/ThemeContext";
 import { dashboardStyles, getDashboardTheme } from "../../styles/styling";
 // [BARU] Hook akses perangkat: Location (expo-location) & Calendar (expo-calendar)
-import {
-  addBookingToCalendar,
-  getCurrentAddress,
-} from "../../hooks/useDeviceAccess";
 
 interface CleanerItem {
   id: string;
@@ -157,73 +152,23 @@ export default function UserDashboard() {
   // 2. HANDLER SEWA CLEANER
   //    (LOCATION -> INSERT BOOKINGS -> CALENDAR + OPTIMISTIC UI)
   // ===================================================
-  const handleHireCleaner = async (cleaner: CleanerItem) => {
-    if (!cleaner.is_available || hiringId || !userId) return;
+  const handleHireCleaner = (cleaner: CleanerItem) => {
+    if (!cleaner.is_available) return;
 
-    if (!defaultService) {
-      Alert.alert(
-        "Layanan Belum Tersedia",
-        "Tambahkan minimal 1 data layanan di tabel 'services' Supabase terlebih dahulu.",
-      );
-      return;
-    }
-
-    setHiringId(cleaner.id);
-
-    // Optimistic UI: langsung ubah status di layar sebelum response server selesai
-    setCleanersList((prev) =>
-      prev.map((item) =>
-        item.id === cleaner.id ? { ...item, is_available: false } : item,
-      ),
-    );
-
-    try {
-      // [BARU] 1. LOCATION: ambil alamat asli perangkat (null jika ditolak/gagal)
-      const address = (await getCurrentAddress()) ?? "Alamat tidak diketahui";
-      const scheduledAt = new Date();
-
-      // 2. INSERT booking dengan alamat dari GPS
-      const { error } = await supabase.from("bookings").insert([
-        {
-          user_id: userId,
-          service_id: defaultService.id,
-          cleaner_id: cleaner.id,
-          scheduled_at: scheduledAt.toISOString(),
-          address,
-          notes: "Pemesanan langsung dari Dashboard",
-          total_price: defaultService.price,
-          status: "pending",
-        },
-      ]);
-
-      if (error) throw error;
-
-      // [BARU] 3. CALENDAR: tambahkan jadwal setelah insert sukses
-      // (tidak menggagalkan booking jika permission ditolak)
-      const savedToCalendar = await addBookingToCalendar({
+    router.push({
+      pathname: "/cleaner-info",
+      params: {
+        cleanerId: cleaner.id,
         cleanerName: cleaner.name,
-        address,
-        startDate: scheduledAt,
-      });
-
-      Alert.alert(
-        "Berhasil!",
-        `Berhasil menyewa ${cleaner.name}.\nAlamat: ${address}\n` +
-          (savedToCalendar
-            ? "Jadwal ditambahkan ke kalender."
-            : "Jadwal tidak ditambahkan ke kalender."),
-      );
-    } catch (err: any) {
-      // Rollback jika gagal menyimpan ke database
-      setCleanersList((prev) =>
-        prev.map((item) =>
-          item.id === cleaner.id ? { ...item, is_available: true } : item,
-        ),
-      );
-      Alert.alert("Gagal Menyewa", err.message || "Terjadi kesalahan.");
-    } finally {
-      setHiringId(null);
-    }
+        cleanerBio: cleaner.bio ?? "",
+        rating: String(cleaner.rating ?? 5.0),
+        isAvailable: String(cleaner.is_available),
+        serviceId: defaultService?.id ?? "",
+        serviceName: defaultService?.name ?? "Layanan Kebersihan Standar",
+        servicePrice: String(defaultService?.price ?? 50000),
+        durationMinutes: String(defaultService?.duration_minutes ?? 60),
+      },
+    });
   };
 
   // ===================================================
@@ -373,7 +318,7 @@ export default function UserDashboard() {
 
                       <TouchableOpacity
                         onPress={() => handleHireCleaner(cleaner)}
-                        disabled={!available || hiringId === cleaner.id}
+                        disabled={!available}
                         style={[
                           dashboardStyles.hireButton,
                           available
