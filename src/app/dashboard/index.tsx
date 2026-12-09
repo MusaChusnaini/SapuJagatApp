@@ -6,13 +6,13 @@ import {
   RefreshControl,
   SafeAreaView,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { supabase } from "../../../lib/supabase";
 import { ThemeContext } from "../../context/ThemeContext";
+import { dashboardStyles, getDashboardTheme } from "../../styles/styling";
 // [BARU] Hook akses perangkat: Location (expo-location) & Calendar (expo-calendar)
 import {
   addBookingToCalendar,
@@ -234,34 +234,24 @@ export default function UserDashboard() {
     router.replace("/");
   };
 
-  const theme = {
-    bg: isDarkMode ? "#121212" : "#F4F6F9",
-    cardBg: isDarkMode ? "#1E1E1E" : "#FFFFFF",
-    textPrimary: isDarkMode ? "#FFFFFF" : "#1A202C",
-    textSecondary: isDarkMode ? "#A0AEC0" : "#718096",
-    border: isDarkMode ? "#2D3748" : "#E2E8F0",
-    buttonBg: "#007AFF",
-  };
-
+  const theme = getDashboardTheme(isDarkMode);
   const isCustomer = activeRole === "customer";
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
+    <SafeAreaView
+      style={[dashboardStyles.container, { backgroundColor: theme.bg }]}
+    >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={dashboardStyles.scrollContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
+        <Text style={[dashboardStyles.title, { color: theme.textPrimary }]}>
           Dashboard {isCustomer ? "Pengguna" : "Cleaner"}
         </Text>
         <Text
-          style={{
-            textAlign: "center",
-            color: theme.textSecondary,
-            marginBottom: 16,
-          }}
+          style={[dashboardStyles.greetingText, { color: theme.textSecondary }]}
         >
           Halo, {userName}
         </Text>
@@ -269,8 +259,8 @@ export default function UserDashboard() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#007AFF"
-            style={{ marginVertical: 40 }}
+            color={theme.buttonBg}
+            style={dashboardStyles.loader}
           />
         ) : (
           <>
@@ -279,7 +269,7 @@ export default function UserDashboard() {
               cleanersList.length === 0 ? (
                 <View
                   style={[
-                    styles.card,
+                    dashboardStyles.card,
                     {
                       backgroundColor: theme.cardBg,
                       borderColor: theme.border,
@@ -287,7 +277,10 @@ export default function UserDashboard() {
                   ]}
                 >
                   <Text
-                    style={{ color: theme.textSecondary, textAlign: "center" }}
+                    style={[
+                      dashboardStyles.emptyText,
+                      { color: theme.textSecondary },
+                    ]}
                   >
                     Belum ada mitra cleaner terdaftar di database.
                   </Text>
@@ -299,17 +292,17 @@ export default function UserDashboard() {
                     <View
                       key={cleaner.id}
                       style={[
-                        styles.card,
+                        dashboardStyles.card,
                         {
                           backgroundColor: theme.cardBg,
                           borderColor: theme.border,
                         },
                       ]}
                     >
-                      <View style={styles.cardHeader}>
+                      <View style={dashboardStyles.cardHeader}>
                         <Text
                           style={[
-                            styles.cleanerName,
+                            dashboardStyles.cleanerName,
                             { color: theme.textPrimary },
                           ]}
                         >
@@ -317,18 +310,18 @@ export default function UserDashboard() {
                         </Text>
                         <View
                           style={[
-                            styles.badge,
-                            {
-                              backgroundColor: available
-                                ? "#F0FFF4"
-                                : "#FFF5F5",
-                            },
+                            dashboardStyles.badge,
+                            available
+                              ? dashboardStyles.badgeAvailable
+                              : dashboardStyles.badgeBusy,
                           ]}
                         >
                           <Text
                             style={[
-                              styles.badgeText,
-                              { color: available ? "#38A169" : "#E53E3E" },
+                              dashboardStyles.badgeText,
+                              available
+                                ? dashboardStyles.badgeTextAvailable
+                                : dashboardStyles.badgeTextBusy,
                             ]}
                           >
                             {available ? "Tersedia" : "Sedang Disewa"}
@@ -336,12 +329,12 @@ export default function UserDashboard() {
                         </View>
                       </View>
 
-                      <View style={styles.divider} />
+                      <View style={dashboardStyles.divider} />
 
-                      <View style={styles.infoRow}>
+                      <View style={dashboardStyles.infoRow}>
                         <Text
                           style={[
-                            styles.infoLabel,
+                            dashboardStyles.infoLabel,
                             { color: theme.textSecondary },
                           ]}
                         >
@@ -349,7 +342,7 @@ export default function UserDashboard() {
                         </Text>
                         <Text
                           style={[
-                            styles.infoValue,
+                            dashboardStyles.infoValue,
                             { color: theme.textPrimary },
                           ]}
                         >
@@ -357,10 +350,10 @@ export default function UserDashboard() {
                         </Text>
                       </View>
 
-                      <View style={styles.infoRow}>
+                      <View style={dashboardStyles.infoRow}>
                         <Text
                           style={[
-                            styles.infoLabel,
+                            dashboardStyles.infoLabel,
                             { color: theme.textSecondary },
                           ]}
                         >
@@ -368,7 +361,7 @@ export default function UserDashboard() {
                         </Text>
                         <Text
                           style={[
-                            styles.infoValue,
+                            dashboardStyles.infoValue,
                             { color: theme.textPrimary },
                           ]}
                         >
@@ -382,14 +375,14 @@ export default function UserDashboard() {
                         onPress={() => handleHireCleaner(cleaner)}
                         disabled={!available || hiringId === cleaner.id}
                         style={[
-                          styles.hireButton,
-                          {
-                            backgroundColor: available ? "#38A169" : "#A0AEC0",
-                          },
+                          dashboardStyles.hireButton,
+                          available
+                            ? dashboardStyles.hireButtonAvailable
+                            : dashboardStyles.hireButtonDisabled,
                         ]}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.buttonText}>
+                        <Text style={dashboardStyles.buttonText}>
                           {available
                             ? "Sewa Cleaner (Hire)"
                             : "Cleaner Sedang Bertugas"}
@@ -403,60 +396,111 @@ export default function UserDashboard() {
               /* ================= TAMPILAN CLEANER ================= */
               <View
                 style={[
-                  styles.card,
+                  dashboardStyles.card,
                   { backgroundColor: theme.cardBg, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+                <Text
+                  style={[
+                    dashboardStyles.cardTitle,
+                    { color: theme.textPrimary },
+                  ]}
+                >
                   Performa Saya ({myCleanerProfile?.name || userName})
                 </Text>
 
-                <View style={styles.performanceGrid}>
-                  <View style={[styles.perfBox, { backgroundColor: theme.bg }]}>
+                <View style={dashboardStyles.performanceGrid}>
+                  <View
+                    style={[
+                      dashboardStyles.perfBox,
+                      { backgroundColor: theme.bg },
+                    ]}
+                  >
                     <Text
-                      style={[styles.perfLabel, { color: theme.textSecondary }]}
+                      style={[
+                        dashboardStyles.perfLabel,
+                        { color: theme.textSecondary },
+                      ]}
                     >
                       Rating Anda
                     </Text>
                     <Text
-                      style={[styles.perfValue, { color: theme.textPrimary }]}
+                      style={[
+                        dashboardStyles.perfValue,
+                        { color: theme.textPrimary },
+                      ]}
                     >
                       {myCleanerProfile?.rating ?? 5.0} ⭐
                     </Text>
                   </View>
 
-                  <View style={[styles.perfBox, { backgroundColor: theme.bg }]}>
+                  <View
+                    style={[
+                      dashboardStyles.perfBox,
+                      { backgroundColor: theme.bg },
+                    ]}
+                  >
                     <Text
-                      style={[styles.perfLabel, { color: theme.textSecondary }]}
+                      style={[
+                        dashboardStyles.perfLabel,
+                        { color: theme.textSecondary },
+                      ]}
                     >
                       Total Selesai
                     </Text>
                     <Text
-                      style={[styles.perfValue, { color: theme.textPrimary }]}
+                      style={[
+                        dashboardStyles.perfValue,
+                        { color: theme.textPrimary },
+                      ]}
                     >
                       {completedCount} Order
                     </Text>
                   </View>
 
-                  <View style={[styles.perfBox, { backgroundColor: theme.bg }]}>
+                  <View
+                    style={[
+                      dashboardStyles.perfBox,
+                      { backgroundColor: theme.bg },
+                    ]}
+                  >
                     <Text
-                      style={[styles.perfLabel, { color: theme.textSecondary }]}
+                      style={[
+                        dashboardStyles.perfLabel,
+                        { color: theme.textSecondary },
+                      ]}
                     >
                       Pendapatan
                     </Text>
-                    <Text style={[styles.perfValue, { color: "#38A169" }]}>
+                    <Text
+                      style={[
+                        dashboardStyles.perfValue,
+                        dashboardStyles.incomeValue,
+                      ]}
+                    >
                       Rp {totalIncome.toLocaleString("id-ID")}
                     </Text>
                   </View>
 
-                  <View style={[styles.perfBox, { backgroundColor: theme.bg }]}>
+                  <View
+                    style={[
+                      dashboardStyles.perfBox,
+                      { backgroundColor: theme.bg },
+                    ]}
+                  >
                     <Text
-                      style={[styles.perfLabel, { color: theme.textSecondary }]}
+                      style={[
+                        dashboardStyles.perfLabel,
+                        { color: theme.textSecondary },
+                      ]}
                     >
                       Status Mitra
                     </Text>
                     <Text
-                      style={[styles.perfValue, { color: theme.textPrimary }]}
+                      style={[
+                        dashboardStyles.perfValue,
+                        { color: theme.textPrimary },
+                      ]}
                     >
                       {myCleanerProfile?.is_available !== false
                         ? "Tersedia"
@@ -470,93 +514,29 @@ export default function UserDashboard() {
         )}
 
         {/* Tombol Navigasi & Dark Mode */}
-        <View style={styles.buttonActionContainer}>
+        <View style={dashboardStyles.buttonActionContainer}>
           <TouchableOpacity
             onPress={toggleDarkMode}
-            style={[styles.actionButton, { backgroundColor: theme.buttonBg }]}
+            style={[
+              dashboardStyles.actionButton,
+              { backgroundColor: theme.buttonBg },
+            ]}
             activeOpacity={0.8}
           >
-            <Text style={styles.buttonText}>
+            <Text style={dashboardStyles.buttonText}>
               Ubah ke {isDarkMode ? "Mode Terang" : "Mode Gelap"}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={handleLogout}
-            style={[styles.actionButton, { backgroundColor: "#E53E3E" }]}
+            style={[dashboardStyles.actionButton, dashboardStyles.logoutButton]}
             activeOpacity={0.8}
           >
-            <Text style={styles.buttonText}>Keluar (Sign Out)</Text>
+            <Text style={dashboardStyles.buttonText}>Keluar (Sign Out)</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    textAlign: "center",
-    marginTop: 20,
-    marginBottom: 4,
-  },
-  card: {
-    padding: 18,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  cleanerName: { fontSize: 20, fontWeight: "700" },
-  cardTitle: { fontSize: 18, fontWeight: "700", marginBottom: 16 },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  badgeText: { fontSize: 12, fontWeight: "700" },
-  divider: { height: 1, backgroundColor: "#E2E8F0", marginVertical: 12 },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginVertical: 6,
-  },
-  infoLabel: { fontSize: 14 },
-  infoValue: { fontSize: 14, fontWeight: "600" },
-  hireButton: {
-    width: "100%",
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 16,
-  },
-  performanceGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  perfBox: { width: "48%", padding: 12, borderRadius: 8, marginBottom: 10 },
-  perfLabel: { fontSize: 12, marginBottom: 4 },
-  perfValue: { fontSize: 16, fontWeight: "700" },
-  buttonActionContainer: { gap: 12, marginTop: 8 },
-  actionButton: {
-    width: "100%",
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
-});
