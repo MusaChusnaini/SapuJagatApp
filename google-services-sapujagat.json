@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "129103589125",
+    "project_id": "sapu-jagat-mobile",
+    "storage_bucket": "sapu-jagat-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:129103589125:android:64714fa3a20466f28b516c",
+        "android_client_info": {
+          "package_name": "com.mykisah.sapujagat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDh3AmHgd3GyNmFSC-L0DOExyEX2mL0Txo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

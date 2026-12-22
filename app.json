@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.musachusnaini.demo"
+      "package": "com.mykisah.sapujagat",
+      "googleServicesFile": "./google-services-sapujagat.json"
     },
     "web": {
       "output": "static",
@@ -44,6 +45,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3112f8f6-ba24-4c4b-847c-e3280706265a"
+      }
     }
   }
 }
