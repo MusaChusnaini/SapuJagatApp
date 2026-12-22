@@ -132,19 +132,21 @@ export default function CleanerInfoPage() {
         startDate: selectedDate,
       });
 
-      Alert.alert(
-        "Pemesanan Berhasil!",
-        `Cleaner: ${cleanerName}\nTanggal: ${formattedDate}\nBiaya: Rp ${servicePrice.toLocaleString("id-ID")}\nAlamat: ${address}\n` +
-          (savedToCalendar
-            ? "Jadwal telah ditambahkan ke kalender."
-            : "Jadwal tidak ditambahkan ke kalender."),
-        [
-          {
-            text: "Kembali ke Dashboard",
-            onPress: () => router.back(),
-          },
-        ],
-      );
+      router.push({
+        pathname: "/konfirmasi-penyewaan",
+        params: {
+          cleanerId,
+          cleanerName,
+          cleanerBio,
+          rating: String(rating),
+          isAvailable: String(isAvailable),
+          serviceId,
+          serviceName,
+          servicePrice: String(servicePrice),
+          durationMinutes: String(durationMinutes),
+          scheduledAt: selectedDate.toISOString(),
+        },
+      });
     } catch (err: any) {
       Alert.alert("Gagal Menyewa", err.message || "Terjadi kesalahan sistem.");
     } finally {
@@ -385,7 +387,7 @@ export default function CleanerInfoPage() {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={cleanerInfoStyles.confirmButtonText}>
-              {isAvailable ? "Konfirmasi & Sewa Sekarang" : "Tidak Tersedia"}
+              {isAvailable ? "Lanjutkan Checkout" : "Tidak Tersedia"}
             </Text>
           )}
         </TouchableOpacity>
