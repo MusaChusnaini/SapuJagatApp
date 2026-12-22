@@ -19,14 +19,33 @@ import { getCurrentAddress } from "../../hooks/useDeviceAccess";
 import { useNotificationLogic } from "../../hooks/useNotificationLogic";
 import { cleanerInfoStyles, getDashboardTheme } from "../../styles/styling";
 
+type JobStatus = "idle" | "running" | "completed";
+
+const SIMULATION_PRESETS = [
+  { label: "10 dtk", seconds: 10 },
+  { label: "30 dtk", seconds: 30 },
+  { label: "1 mnt", seconds: 60 },
+  { label: "5 mnt", seconds: 300 },
+];
+
+function formatCountdown(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export default function KonfirmasiPenyewaanPage() {
   const { isDarkMode } = useContext(ThemeContext);
   const router = useRouter();
   const params = useLocalSearchParams();
   const theme = getDashboardTheme(isDarkMode);
 
-  // Hook notifikasi lokal dari logic sebelumnya
-  const { sendInstantLocalNotification } = useNotificationLogic();
+  const {
+    sendInstantLocalNotification,
+    setupExpoPushNotification,
+    scheduleJobFinishedNotification,
+    cancelJobFinishedNotification,
+  } = useNotificationLogic();
 
   // Data cleaner & layanan dari parameter navigasi
   const cleanerId = String(params.cleanerId || "");
@@ -67,6 +86,39 @@ export default function KonfirmasiPenyewaanPage() {
   const [loadingAddress, setLoadingAddress] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  // State simulasi durasi pekerjaan & status countdown
+  const [simulationSecondsInput, setSimulationSecondsInput] =
+    useState<string>("10");
+  const [jobStatus, setJobStatus] = useState<JobStatus>("idle");
+  const [jobEndTime, setJobEndTime] = useState<number | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
+
+  // Ambil Expo Push Token hanya ke console.log (tidak ditampilkan di UI)
+  useEffect(() => {
+    setupExpoPushNotification();
+  }, [setupExpoPushNotification]);
+
+  // Countdown simulasi pekerjaan (berbasis timestamp agar tetap akurat setelah kembali dari background)
+  useEffect(() => {
+    if (jobStatus !== "running" || !jobEndTime) {
+      return;
+    }
+
+    const updateCountdown = () => {
+      const diff = Math.max(0, Math.ceil((jobEndTime - Date.now()) / 1000));
+      setRemainingSeconds(diff);
+
+      if (diff === 0) {
+        setJobStatus("completed");
+        setJobEndTime(null);
+      }
+    };
+
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 500);
+    return () => clearInterval(interval);
+  }, [jobStatus, jobEndTime]);
+
   // Ambil alamat GPS pengguna saat halaman dibuka (jika belum dikirim lewat params)
   useEffect(() => {
     let isMounted = true;
@@ -96,7 +148,6 @@ export default function KonfirmasiPenyewaanPage() {
     };
   }, [params.address]);
 
-  // Tombol muat ulang alamat GPS
   const handleRefreshAddress = useCallback(async () => {
     setLoadingAddress(true);
     try {
@@ -109,7 +160,6 @@ export default function KonfirmasiPenyewaanPage() {
     }
   }, []);
 
-  // Handler ubah tanggal sewa
   const handleDateChange = (event: DateTimePickerEvent, date?: Date) => {
     if (Platform.OS === "android") {
       setShowDatePicker(false);
@@ -133,35 +183,81 @@ export default function KonfirmasiPenyewaanPage() {
     year: "numeric",
   });
 
-  // Konfirmasi penyewaan: hanya memanggil notifikasi lokal instan + Alert
-  const handleConfirmBooking = async () => {
-    if (!isAvailable || submitting) return;
+  // Batalkan simulasi pekerjaan yang sedang berlangsung
+  const handleCancelSimulation = async () => {
+    await cancelJobFinishedNotification();
+    setJobStatus("idle");
+    setJobEndTime(null);
+    setRemainingSeconds(0);
+    Alert.alert("Simulasi Dibatalkan", "Timer pekerjaan telah dihentikan.");
+  };
 
+  // Konfirmasi penyewaan:
+  // 1. Notifikasi lokal instan (pekerjaan dimulai)
+  // 2. Mulai timer simulasi pekerjaan & jadwalkan notif lokal saat selesai
+  // 3. Tampilkan Alert konfirmasi
+  const handleConfirmBooking = async () => {
+    if (!isAvailable || submitting || jobStatus === "running") return;
+
+    const parsedSeconds = Number(simulationSecondsInput.trim());
+    if (!Number.isFinite(parsedSeconds) || parsedSeconds < 1) {
+      Alert.alert(
+        "Durasi Tidak Valid",
+        "Masukkan durasi simulasi pekerjaan minimal 1 detik.",
+      );
+      return;
+    }
+
+    const safeSeconds = Math.floor(parsedSeconds);
     setSubmitting(true);
+
     try {
       const displayAddress = address || "Alamat belum tersedia";
 
-      const notifSent = await sendInstantLocalNotification({
-        title: "Penyewaan Dikonfirmasi!",
-        body: `${cleanerName} dijadwalkan pada ${formattedDate} di ${displayAddress}.`,
+      // 1. Notifikasi lokal instan: konfirmasi & pekerjaan dimulai
+      const startNotifSent = await sendInstantLocalNotification({
+        title: "Penyewaan Dikonfirmasi & Pekerjaan Dimulai!",
+        body: `${cleanerName} mulai mengerjakan ${serviceName} di ${displayAddress} (${formattedDate}).`,
         data: {
-          type: "booking_confirmed",
+          type: "job_started",
           cleanerId,
+          cleanerName,
           serviceId,
           scheduledAt: selectedDate.toISOString(),
         },
       });
 
+      // 2. Jadwalkan notifikasi selesai setelah timer habis (lewati jika izin notif ditolak)
+      const finishNotifId = startNotifSent
+        ? await scheduleJobFinishedNotification({
+            seconds: safeSeconds,
+            cleanerName,
+            serviceName,
+            data: {
+              cleanerId,
+              serviceId,
+              scheduledAt: selectedDate.toISOString(),
+            },
+          })
+        : null;
+
+      // 3. Mulai countdown simulasi pekerjaan
+      setRemainingSeconds(safeSeconds);
+      setJobEndTime(Date.now() + safeSeconds * 1000);
+      setJobStatus("running");
+
+      // 4. Tampilkan Alert ringkasan
       Alert.alert(
         "Penyewaan Dikonfirmasi!",
         `Cleaner: ${cleanerName}\n` +
           `Layanan: ${serviceName}\n` +
           `Tanggal: ${formattedDate}\n` +
           `Alamat: ${displayAddress}\n` +
-          `Total Biaya: Rp ${servicePrice.toLocaleString("id-ID")}\n\n` +
-          (notifSent
-            ? "Notifikasi lokal telah dikirim."
-            : "Notifikasi lokal gagal dikirim (pastikan izin notifikasi aktif)."),
+          `Total Biaya: Rp ${servicePrice.toLocaleString("id-ID")}\n` +
+          `Simulasi Pekerjaan: ${safeSeconds} detik\n\n` +
+          (startNotifSent && finishNotifId
+            ? `Pekerjaan dimulai! Notifikasi selesai oleh ${cleanerName} akan muncul saat timer habis.`
+            : "Timer simulasi dimulai, namun notifikasi gagal dijadwalkan (pastikan izin notifikasi aktif)."),
         [{ text: "OK" }],
       );
     } catch (err: any) {
@@ -173,6 +269,8 @@ export default function KonfirmasiPenyewaanPage() {
       setSubmitting(false);
     }
   };
+
+  const isRunning = jobStatus === "running";
 
   return (
     <SafeAreaView
@@ -428,7 +526,7 @@ export default function KonfirmasiPenyewaanPage() {
 
           <TouchableOpacity
             onPress={() => setShowDatePicker((prev) => !prev)}
-            disabled={!isAvailable}
+            disabled={!isAvailable || isRunning}
             style={[
               cleanerInfoStyles.datePickerButton,
               { backgroundColor: theme.bg, borderColor: theme.border },
@@ -468,10 +566,10 @@ export default function KonfirmasiPenyewaanPage() {
         {/* Tombol Konfirmasi Penyewaan */}
         <TouchableOpacity
           onPress={handleConfirmBooking}
-          disabled={!isAvailable || submitting}
+          disabled={!isAvailable || submitting || isRunning}
           style={[
             cleanerInfoStyles.confirmButton,
-            (!isAvailable || submitting) &&
+            (!isAvailable || submitting || isRunning) &&
               cleanerInfoStyles.confirmButtonDisabled,
           ]}
           activeOpacity={0.8}
@@ -480,7 +578,13 @@ export default function KonfirmasiPenyewaanPage() {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={cleanerInfoStyles.confirmButtonText}>
-              {isAvailable ? "Konfirmasi Penyewaan" : "Tidak Tersedia"}
+              {!isAvailable
+                ? "Tidak Tersedia"
+                : isRunning
+                  ? `Sedang Dikerjakan (${formatCountdown(remainingSeconds)})`
+                  : jobStatus === "completed"
+                    ? "Konfirmasi Penyewaan Lagi"
+                    : "Konfirmasi Penyewaan"}
             </Text>
           )}
         </TouchableOpacity>
@@ -563,8 +667,82 @@ const localStyles = StyleSheet.create({
     lineHeight: 20,
     flexShrink: 1,
   },
+  presetRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 10,
+  },
+  presetButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+  presetText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  durationInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  durationInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+  },
+  unitLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  statusBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 10,
+  },
+  statusInfoCol: {
+    flex: 1,
+    gap: 2,
+  },
+  statusBoxTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  statusBoxSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  countdownValue: {
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  cancelButton: {
+    backgroundColor: "#E53E3E",
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  cancelButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
   helperText: {
     fontSize: 12,
     marginTop: 8,
+    lineHeight: 17,
   },
 });
