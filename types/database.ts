@@ -3,7 +3,7 @@ export interface Profile {
   full_name: string | null;
   phone: string | null;
   address: string | null;
-  role: "user" | "cleaner";
+  role: "customer" | "cleaner" | "user";
   created_at: string;
 }
 
