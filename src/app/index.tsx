@@ -1,140 +1,147 @@
 import { ThemeContext } from "@/context/ThemeContext";
-import { useRouter } from "expo-router";
-import { useContext, useEffect } from "react";
-import {
-  ActivityIndicator,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+import { homeTheme } from "@/styles/homeDashboard";
+import { bs } from "@/styles/homeBooking";
+import { SymbolView } from "expo-symbols";
+import { useContext, useEffect, useState } from "react";import {
+  ActivityIndicator, Keyboard,KeyboardAvoidingView, Platform, Pressable,
+  ScrollView, Text, TextInput, View,
 } from "react-native";
-import { supabase } from "../../lib/supabase";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useLoginLogic } from "../hooks/loginLogic";
-import { inlineTheme, styles } from "../styles/styling";
 
 export default function LoginScreen() {
-  // Panggil data dan fungsi dari file logika (Tugas Kamu)
-  const {
-    role,
-    setRole,
-    errorMsg,
-    loading,
-    isRegistering,
-    setIsRegistering,
-    handleLogin,
-    inputList,
-    roles,
-  } = useLoginLogic();
-
-  useEffect(() => {
-    console.log("Cek ENV URL:", process.env.EXPO_PUBLIC_SUPABASE_URL);
-
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        console.error("Koneksi Supabase gagal:", error.message);
-      } else {
-        console.log("Terhubung ke Supabase! Sesi aktif:", data.session);
-      }
-    });
-  }, []);
-  // Mengambil state dan fungsi dari Context
+  const { role, setRole, errorMsg, loading, isRegistering,
+    setIsRegistering, handleLogin, inputList, roles } = useLoginLogic();
   const { isDarkMode, toggleDarkMode } = useContext(ThemeContext);
-
-  // Variabel gaya kondisional
-  const bgColor = isDarkMode ? "#121212" : "#f8f9fa";
-  const textColor = isDarkMode ? "#ffffff" : "#2c3e50";
-
-  const router = useRouter();
+  const t = homeTheme(isDarkMode);
+  const [showPassword, setShowPassword] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
-    console.log("Njir berubah");
-  }, [role]);
+    const showSubscription = Keyboard.addListener(
+      "keyboardDidShow",
+      () => setKeyboardVisible(true)
+    );
+
+    const hideSubscription = Keyboard.addListener(
+      "keyboardDidHide",
+      () => setKeyboardVisible(false)
+    );
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
   return (
-    <View style={[styles.container, { backgroundColor: bgColor }]}>
-      <View style={{ marginBottom: 20 }}>
-        <Text style={[styles.title, { color: textColor }]}>
-          Sapu
-          <Text style={inlineTheme.brandHighlight}>Jagat</Text>
-        </Text>
-        <Text style={[styles.subtitle, { color: textColor }]}>
-          Pilih peran dan masuk ke akun kamu
-        </Text>
-      </View>
-
-      <View style={styles.roleContainer}>
-        {roles.map((item) => (
-          <TouchableOpacity
-            key={item}
-            style={[styles.roleButton, role === item && styles.roleActive]}
-            onPress={() => {
-              setRole(item);
-            }}
-          >
-            <Text
-              style={role === item ? styles.roleTextActive : styles.roleText}
+    <SafeAreaView style={[bs.page, { backgroundColor: t.bg }]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="none"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            flexGrow: 1,
+            padding: 22,
+            paddingBottom: 28,
+            justifyContent: keyboardVisible ? "flex-start" : "center",
+            gap: keyboardVisible ? 12 : 20,
+          }}
+        >
+          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+            <Pressable accessibilityLabel="Ubah tema" onPress={toggleDarkMode} style={[bs.back, { borderColor: t.border, backgroundColor: t.card }]}>
+              <SymbolView name={{ android: isDarkMode ? "light_mode" : "dark_mode", ios: isDarkMode ? "sun.max" : "moon", web: isDarkMode ? "light_mode" : "dark_mode" }} size={23} tintColor={t.green} />
+            </Pressable>
+          </View>
+          {!keyboardVisible && (
+            <View
+              style={[
+                bs.hero,
+                {
+                  backgroundColor: t.hero,
+                  gap: 14,
+                },
+              ]}
             >
-              {item === "customer" ? "Pelanggan (User)" : "Pembersih (Cleaner)"}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+              <SymbolView
+                name={{
+                  android: "home",
+                  web: "home",
+                  ios: "house",
+                }}
+                size={46}
+                tintColor="#FFFFFF"
+              />
 
-      {inputList.map((item) => (
-        <View key={item.id} style={styles.inputGroup}>
-          <Text style={[styles.label, { color: textColor }]}>{item.label}</Text>
-          <TextInput
-            style={[
-              styles.input,
-              { color: textColor },
-              { backgroundColor: bgColor },
-            ]}
-            placeholder={item.placeholder}
-            value={item.value}
-            onChangeText={item.onChange}
-            secureTextEntry={item.secure}
-            autoCapitalize="none"
-          />
-        </View>
-      ))}
+              <Text
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: 30,
+                  fontWeight: "800",
+                  letterSpacing: -1,
+                }}
+              >
+                SapuJagat
+              </Text>
 
-      {errorMsg ? (
-        <Text style={[styles.errorText, { fontStyle: "italic" }]}>
-          {errorMsg}
-        </Text>
-      ) : null}
+              <Text
+                style={{
+                  color: "#D8F1E2",
+                  lineHeight: 23,
+                  fontSize: 15,
+                }}
+              >
+                Rumah bersih, hidup lebih nyaman.
+              </Text>
+            </View>
+          )}
+          <View style={[bs.card, { backgroundColor: t.card, borderColor: t.border, gap: 16 }]}>
+            <Text style={[bs.heading, { color: t.text }]}>{isRegistering ? "Buat akun" : "Selamat datang"}</Text>
+            <Text style={[bs.muted, { color: t.muted }]}>{isRegistering ? "Pilih peran sesuai kebutuhan Anda." : "Masuk untuk mengelola layanan kebersihan rumah."}</Text>
 
-      {/* Tombol Login yang memanggil Custom Function handleLogin */}
-      <TouchableOpacity
-        style={[
-          styles.loginButton,
-          inlineTheme.cardShadow,
-          loading && { opacity: 0.7 },
-        ]}
-        disabled={loading}
-        onPress={handleLogin}
-      >
-        {loading ? (
-          <ActivityIndicator color="#ffffff" />
-        ) : (
-          <Text style={styles.buttonText}>
-            {isRegistering
-              ? `Daftar sebagai ${role.toUpperCase()}`
-              : `Login sebagai ${role.toUpperCase()}`}
-          </Text>
-        )}
-      </TouchableOpacity>
+            {isRegistering && (
+              <View style={bs.row}>
+                {roles.map((item) => (
+                  <Pressable key={item} onPress={() => setRole(item)} disabled={loading} style={[bs.pill, { flex: 1, backgroundColor: role === item ? t.soft : t.card, borderColor: role === item ? t.green : t.border }]}>
+                    <Text style={[bs.label, { color: role === item ? t.green : t.text, textAlign: "center" }]}>{item === "customer" ? "Penghuni rumah" : "Cleaner"}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
 
-      <TouchableOpacity
-        style={{ marginTop: 16, alignItems: "center" }}
-        disabled={loading}
-        onPress={() => setIsRegistering(!isRegistering)}
-      >
-        <Text style={{ color: textColor, textDecorationLine: "underline" }}>
-          {isRegistering
-            ? "Sudah punya akun? Masuk di sini"
-            : "Belum punya akun? Daftar sekarang"}
-        </Text>
-      </TouchableOpacity>
-    </View>
+            {inputList.map((item) => (
+              <View key={item.id} style={{ gap: 7 }}>
+                <Text style={[bs.label, { color: t.text }]}>{item.label}</Text>
+                <View style={[bs.row, { borderWidth: 1, borderColor: t.border, borderRadius: 13, paddingRight: 10 }]}>
+                  <TextInput value={item.value} onChangeText={item.onChange} placeholder={item.placeholder}
+                    placeholderTextColor={t.muted} secureTextEntry={item.secure && !showPassword}
+                    autoCapitalize={item.id === "fullName" ? "words" : "none"}
+                    keyboardType={item.id === "email" ? "email-address" : "default"}
+                    editable={!loading} style={[bs.input, { borderWidth: 0, flex: 1, color: t.text }]} />
+                  {item.secure && <Pressable accessibilityLabel={showPassword ? "Sembunyikan password" : "Tampilkan password"} onPress={() => setShowPassword((prev) => !prev)}>
+                    <SymbolView name={{ android: showPassword ? "visibility_off" : "visibility", web: showPassword ? "visibility_off" : "visibility", ios: showPassword ? "eye.slash" : "eye" }} size={21} tintColor={t.green} />
+                  </Pressable>}
+                </View>
+              </View>
+            ))}
+
+            {!!errorMsg && <View style={{ padding: 12, backgroundColor: t.redBg, borderRadius: 12 }}>
+              <Text style={{ color: t.red }}>{errorMsg}</Text>
+            </View>}
+            <Pressable disabled={loading} onPress={handleLogin} style={[bs.action, { backgroundColor: t.hero, opacity: loading ? 0.65 : 1 }]}>
+              {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={bs.actionText}>{isRegistering ? "Daftar akun" : "Masuk"}</Text>}
+            </Pressable>
+            <Pressable disabled={loading} onPress={() => setIsRegistering(!isRegistering)}>
+              <Text style={{ textAlign: "center", fontWeight: "600", color: t.green }}>{isRegistering ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
