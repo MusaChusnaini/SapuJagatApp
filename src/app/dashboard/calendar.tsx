@@ -29,11 +29,11 @@ export default function DashboardCalendar() {
     const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
 
     await Calendar.createEventAsync(target.id, {
-      title: "Kegiatan SapuJagat",
+      title: "Uji jadwal kebersihan rumah SapuJagat",
       startDate: start,
       endDate: end,
-      location: "Malang, Jawa Timur",
-      notes: "Dibuat dari aplikasi SapuJagat",
+      
+      notes: "Contoh pengujian kalender (bukan booking nyata)",
     });
 
     setMessage(`Event berhasil dibuat di kalender "${target.title}"`);
@@ -41,7 +41,7 @@ export default function DashboardCalendar() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Jadwal Kegiatan</Text>
+      <Text style={styles.title}>Uji Kalender Rumah</Text>
       <Pressable style={styles.button} onPress={addEvent}>
         <Text style={styles.buttonText}>Tambah ke Kalender</Text>
       </Pressable>
