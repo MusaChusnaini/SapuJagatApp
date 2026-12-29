@@ -1,397 +1,165 @@
-import DateTimePicker, {
-  DateTimePickerEvent,
-} from "@react-native-community/datetimepicker";
+import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { useAuth } from "@/context/AuthContext";
+import { useHomeBooking, type HomeDraft } from "@/context/HomeBookingContext";
+import { ThemeContext } from "@/context/ThemeContext";
+import { getCurrentAddress } from "@/hooks/useDeviceAccess";
+import { getHomeOffer, validateHomeDraft, type HomeOffer } from "@/services/homeBookingService";
+import { bs } from "@/styles/homeBooking";
+import { homeTheme } from "@/styles/homeDashboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useContext, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Platform,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { SymbolView } from "expo-symbols";
+import { useContext, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "../../../lib/supabase";
-import { ThemeContext } from "../../context/ThemeContext";
-import {
-  addBookingToCalendar,
-  getCurrentAddress,
-} from "../../hooks/useDeviceAccess";
-import { cleanerInfoStyles, getDashboardTheme } from "../../styles/styling";
+
+const formatMoney = (value: number) => "Rp " + value.toLocaleString("id-ID");
+const dwellingTypes = ["Rumah", "Apartemen", "Kos / Kontrakan"];
+const areas = ["Seluruh hunian", "Ruang tamu", "Kamar tidur", "Dapur", "Kamar mandi", "Lainnya"];
+
+function tomorrow() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(8, 0, 0, 0);
+  return date;
+}
 
 export default function CleanerInfoPage() {
-  const { isDarkMode } = useContext(ThemeContext);
   const router = useRouter();
-  const params = useLocalSearchParams();
+  const params = useLocalSearchParams<{ serviceId?: string; cleanerId?: string }>();
+  const { session, profile } = useAuth();
+  const { draft, setDraft } = useHomeBooking();
+  const { isDarkMode } = useContext(ThemeContext);
+  const t = homeTheme(isDarkMode);
+  const serviceId = String(params.serviceId ?? "");
+  const cleanerId = String(params.cleanerId ?? "");
+  const previous = draft?.serviceId === serviceId && draft.cleanerId === cleanerId ? draft : null;
 
-  // Ambil data parameter yang dikirim dari Dashboard
-  const cleanerId = String(params.cleanerId || "");
-  const cleanerName = String(params.cleanerName || "Mitra Cleaner");
-  const cleanerBio = params.cleanerBio
-    ? String(params.cleanerBio)
-    : "Mitra kebersihan profesional terverifikasi.";
-  const rating = Number(params.rating || 5.0);
-  const isAvailable = params.isAvailable === "true";
+  const [offer, setOffer] = useState<HomeOffer | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [address, setAddress] = useState(previous?.address ?? "");
+  const [dwelling, setDwelling] = useState(previous?.dwelling ?? "Rumah");
+  const [area, setArea] = useState(previous?.area ?? "");
+  const [notes, setNotes] = useState(previous?.notes ?? "");
+  const [date, setDate] = useState(previous ? new Date(previous.scheduledAt) : tomorrow());
+  const [picker, setPicker] = useState<"date" | "time" | null>(null);
+  const [locating, setLocating] = useState(false);
 
-  const serviceId = String(params.serviceId || "");
-  const serviceName = String(
-    params.serviceName || "Layanan Kebersihan Standar",
-  );
-  const servicePrice = Number(params.servicePrice || 50000);
-  const durationMinutes = Number(params.durationMinutes || 60);
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setError("");
+    getHomeOffer(serviceId, cleanerId)
+      .then((data) => { if (active) setOffer(data); })
+      .catch((err) => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat layanan."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [serviceId, cleanerId, retry]);
 
-  // State Tanggal Sewa (Default: besok pukul 08:00 pagi)
-  const getDefaultDate = () => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(8, 0, 0, 0);
-    return tomorrow;
-  };
-
-  const [selectedDate, setSelectedDate] = useState<Date>(getDefaultDate());
-  const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const theme = getDashboardTheme(isDarkMode);
-
-  // Handler perubahan tanggal dari DateTimePicker
-  const handleDateChange = (event: DateTimePickerEvent, date?: Date) => {
-    if (Platform.OS === "android") {
-      setShowDatePicker(false);
-    }
-    if (event.type === "set" && date) {
-      // Pertahankan jam jadwal pada tanggal yang dipilih
-      const updated = new Date(date);
-      updated.setHours(
-        selectedDate.getHours(),
-        selectedDate.getMinutes(),
-        0,
-        0,
-      );
-      setSelectedDate(updated);
-    }
-  };
-
-  // Format tanggal agar mudah dibaca pengguna
-  const formattedDate = selectedDate.toLocaleDateString("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
-  // Eksekusi Sewa Cleaner dari halaman Info
-  const handleConfirmBooking = async () => {
-    if (!isAvailable || submitting) return;
-
-    if (!serviceId) {
-      Alert.alert(
-        "Layanan Belum Tersedia",
-        "Data layanan tidak ditemukan. Pastikan tabel 'services' memiliki minimal 1 data aktif.",
-      );
-      return;
-    }
-
-    setSubmitting(true);
+  async function useGps() {
+    setLocating(true);
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const result = await getCurrentAddress();
+      if (result) setAddress(result);
+      else Alert.alert("Lokasi tidak tersedia", "Isi alamat rumah secara manual.");
+    } finally { setLocating(false); }
+  }
 
-      if (!user) {
-        Alert.alert("Sesi Habis", "Silakan login kembali.");
-        router.replace("/");
-        return;
-      }
+  function selectDate(event: DateTimePickerEvent, result?: Date) {
+    const mode = picker;
+    setPicker(null);
+    if (event.type !== "set" || !result) return;
+    const next = new Date(date);
+    if (mode === "date") next.setFullYear(result.getFullYear(), result.getMonth(), result.getDate());
+    else next.setHours(result.getHours(), result.getMinutes(), 0, 0);
+    setDate(next);
+  }
 
-      // 1. Ambil alamat GPS saat ini
-      const address = (await getCurrentAddress()) ?? "Alamat tidak diketahui";
-
-      // 2. Simpan pesanan ke tabel bookings menggunakan tanggal yang dipilih
-      const { error } = await supabase.from("bookings").insert([
-        {
-          user_id: user.id,
-          service_id: serviceId,
-          cleaner_id: cleanerId,
-          scheduled_at: selectedDate.toISOString(),
-          address,
-          notes: `Pemesanan ${cleanerName} untuk tanggal ${formattedDate}`,
-          total_price: servicePrice,
-          status: "pending",
-        },
-      ]);
-
-      if (error) throw error;
-
-      // 3. Tambahkan jadwal ke kalender perangkat pada tanggal yang dipilih
-      const savedToCalendar = await addBookingToCalendar({
-        cleanerName,
-        address,
-        startDate: selectedDate,
-      });
-
-      router.push({
-        pathname: "/konfirmasi-penyewaan",
-        params: {
-          cleanerId,
-          cleanerName,
-          cleanerBio,
-          rating: String(rating),
-          isAvailable: String(isAvailable),
-          serviceId,
-          serviceName,
-          servicePrice: String(servicePrice),
-          durationMinutes: String(durationMinutes),
-          scheduledAt: selectedDate.toISOString(),
-        },
-      });
-    } catch (err: any) {
-      Alert.alert("Gagal Menyewa", err.message || "Terjadi kesalahan sistem.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  function review() {
+    if (!offer || !session || profile?.role !== "customer") return;
+    const next: HomeDraft = {
+      userId: session.user.id, serviceId, cleanerId,
+      serviceName: offer.service.name, cleanerName: offer.cleaner.name,
+      price: offer.service.price, duration: offer.service.duration_minutes,
+      address: address.trim(), dwelling, area: area.trim(), notes: notes.trim(),
+      scheduledAt: date.toISOString(),
+    };
+    const validation = validateHomeDraft(next);
+    if (validation) { Alert.alert("Lengkapi pemesanan", validation); return; }
+    setDraft(next);
+    router.push("/konfirmasi-penyewaan");
+  }
 
   return (
-    <SafeAreaView
-      style={[cleanerInfoStyles.container, { backgroundColor: theme.bg }]}
-    >
-      <ScrollView contentContainerStyle={cleanerInfoStyles.scrollContent}>
-        {/* Header & Tombol Kembali */}
-        <View style={cleanerInfoStyles.headerRow}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={[
-              cleanerInfoStyles.backButton,
-              { backgroundColor: theme.cardBg, borderColor: theme.border },
-            ]}
-          >
-            <Text
-              style={[
-                cleanerInfoStyles.backButtonText,
-                { color: theme.textPrimary },
-              ]}
-            >
-              ← Kembali
-            </Text>
-          </TouchableOpacity>
-          <Text
-            style={[cleanerInfoStyles.pageTitle, { color: theme.textPrimary }]}
-          >
-            Informasi Cleaner
-          </Text>
+    <SafeAreaView style={[bs.page, { backgroundColor: t.bg }]}>
+      <View style={bs.header}>
+        <Pressable accessibilityLabel="Kembali" onPress={() => router.back()} style={[bs.back, { borderColor: t.border, backgroundColor: t.card }]}>
+          <SymbolView name={{ android: "arrow_back", web: "arrow_back", ios: "arrow.left" }} tintColor={t.green} size={23} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={[bs.heading, { color: t.text }]}>Detail pemesanan</Text>
+          <Text style={[bs.muted, { color: t.muted }]}>Atur kebutuhan kebersihan rumah</Text>
         </View>
+      </View>
 
-        {/* Kartu Profil Cleaner */}
-        <View
-          style={[
-            cleanerInfoStyles.profileCard,
-            { backgroundColor: theme.cardBg, borderColor: theme.border },
-          ]}
-        >
-          <View style={cleanerInfoStyles.avatarCircle}>
-            <Text style={cleanerInfoStyles.avatarText}>
-              {cleanerName.charAt(0).toUpperCase()}
-            </Text>
+      {loading ? <View style={bs.center}><ActivityIndicator color={t.green} size="large" /></View> :
+        error || !offer ? <View style={bs.center}>
+          <Text style={{ color: t.red }}>{error || "Layanan tidak ditemukan."}</Text>
+          <Pressable style={[bs.action, { backgroundColor: t.hero }]} onPress={() => setRetry((v) => v + 1)}><Text style={bs.actionText}>Coba lagi</Text></Pressable>
+        </View> : <>
+          <ScrollView contentContainerStyle={bs.scroll} keyboardShouldPersistTaps="handled">
+            <View style={[bs.hero, { backgroundColor: t.hero }]}>
+              <Text style={{ color: "#B9E8CB", fontWeight: "700" }}>HOME CLEANING</Text>
+              <Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "800" }}>{offer.service.name}</Text>
+              <Text style={{ color: "#D8F1E2" }}>{offer.cleaner.name} · {offer.service.duration_minutes} menit</Text>
+              <Text style={{ color: "#D8F1E2" }}>{offer.cleaner.rating == null ? "Belum dinilai" : "★ " + Number(offer.cleaner.rating).toFixed(1)}</Text>
+              <Text style={[bs.price, { color: "#FFFFFF" }]}>{formatMoney(offer.service.price)}</Text>
+            </View>
+            <View style={[bs.card, { backgroundColor: t.card, borderColor: t.border }]}>
+              <Text style={[bs.title, { color: t.text }]}>Lokasi hunian</Text>
+              <Text style={[bs.label, { color: t.text }]}>Jenis hunian</Text>
+              <View style={bs.wrap}>
+                {dwellingTypes.map((item) => <Pressable key={item} onPress={() => setDwelling(item)} style={[bs.pill, { borderColor: dwelling === item ? t.green : t.border, backgroundColor: dwelling === item ? t.soft : t.card }]}>
+                  <Text style={{ color: t.text }}>{item}</Text>
+                </Pressable>)}
+              </View>
+              <Text style={[bs.label, { color: t.text }]}>Alamat lengkap rumah</Text>
+              <TextInput value={address} onChangeText={setAddress} placeholder="Jalan, nomor rumah, blok, kelurahan..." placeholderTextColor={t.muted} multiline maxLength={500} style={[bs.input, bs.multiline, { borderColor: t.border, color: t.text }]} />
+              <Pressable disabled={locating} onPress={useGps} style={[bs.action, { backgroundColor: t.soft }]}>
+                <SymbolView name={{ android: "location_on", web: "location_on", ios: "mappin" }} tintColor={t.green} size={20} />
+                <Text style={{ color: t.green, fontWeight: "700" }}>{locating ? "Mencari lokasi..." : "Gunakan lokasi saat ini"}</Text>
+              </Pressable>
+            </View>
+            <View style={[bs.card, { backgroundColor: t.card, borderColor: t.border }]}>
+              <Text style={[bs.title, { color: t.text }]}>Area kebersihan</Text>
+              <View style={bs.wrap}>
+                {areas.map((item) => <Pressable key={item} onPress={() => setArea(item)} style={[bs.pill, { borderColor: area === item ? t.green : t.border, backgroundColor: area === item ? t.soft : t.card }]}>
+                  <Text style={{ color: t.text }}>{item}</Text>
+                </Pressable>)}
+              </View>
+              <Text style={[bs.label, { color: t.text }]}>Catatan tambahan (opsional)</Text>
+              <TextInput value={notes} onChangeText={setNotes} placeholder="Contoh: 2 kamar, fokus lantai, ada hewan peliharaan..." placeholderTextColor={t.muted} multiline maxLength={500} style={[bs.input, bs.multiline, { borderColor: t.border, color: t.text }]} />
+            </View>
+            <View style={[bs.card, { backgroundColor: t.card, borderColor: t.border }]}>
+              <Text style={[bs.title, { color: t.text }]}>Jadwal kedatangan</Text>
+              <View style={bs.row}>
+                <Pressable onPress={() => setPicker("date")} style={[bs.pill, { flex: 1, borderColor: t.border }]}>
+                  <Text style={{ color: t.muted }}>Tanggal</Text>
+                  <Text style={[bs.label, { color: t.text }]}>{date.toLocaleDateString("id-ID")}</Text>
+                </Pressable>
+                <Pressable onPress={() => setPicker("time")} style={[bs.pill, { flex: 1, borderColor: t.border }]}>
+                  <Text style={{ color: t.muted }}>Jam</Text>
+                  <Text style={[bs.label, { color: t.text }]}>{date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</Text>
+                </Pressable>
+              </View>
+              {picker && <DateTimePicker value={date} mode={picker} minimumDate={picker === "date" ? new Date() : undefined} is24Hour display="default" onChange={selectDate} />}
+              <Text style={[bs.muted, { color: t.muted }]}>Estimasi durasi: {offer.service.duration_minutes} menit.</Text>
+            </View>
+          </ScrollView>
+          <View style={[bs.bottom, { backgroundColor: t.card, borderColor: t.border }]}>
+            <Pressable onPress={review} style={[bs.action, { backgroundColor: t.hero }]}><Text style={bs.actionText}>Tinjau pemesanan</Text></Pressable>
           </View>
-
-          <Text
-            style={[
-              cleanerInfoStyles.cleanerName,
-              { color: theme.textPrimary },
-            ]}
-          >
-            {cleanerName}
-          </Text>
-
-          <Text
-            style={[cleanerInfoStyles.bioText, { color: theme.textSecondary }]}
-          >
-            {cleanerBio}
-          </Text>
-
-          <View
-            style={[
-              cleanerInfoStyles.statusBadge,
-              { backgroundColor: isAvailable ? "#F0FFF4" : "#FFF5F5" },
-            ]}
-          >
-            <Text
-              style={[
-                cleanerInfoStyles.statusText,
-                { color: isAvailable ? "#38A169" : "#E53E3E" },
-              ]}
-            >
-              {isAvailable ? "Tersedia untuk Disewa" : "Sedang Bertugas"}
-            </Text>
-          </View>
-        </View>
-
-        {/* Kartu Rincian Rating & Biaya */}
-        <View
-          style={[
-            cleanerInfoStyles.sectionCard,
-            { backgroundColor: theme.cardBg, borderColor: theme.border },
-          ]}
-        >
-          <Text
-            style={[
-              cleanerInfoStyles.sectionTitle,
-              { color: theme.textPrimary },
-            ]}
-          >
-            Rincian Penilaian & Biaya
-          </Text>
-
-          <View style={cleanerInfoStyles.detailRow}>
-            <Text
-              style={[
-                cleanerInfoStyles.detailLabel,
-                { color: theme.textSecondary },
-              ]}
-            >
-              Rating Cleaner
-            </Text>
-            <Text
-              style={[
-                cleanerInfoStyles.detailValue,
-                { color: theme.textPrimary },
-              ]}
-            >
-              {rating.toFixed(1)} ⭐
-            </Text>
-          </View>
-
-          <View style={cleanerInfoStyles.divider} />
-
-          <View style={cleanerInfoStyles.detailRow}>
-            <Text
-              style={[
-                cleanerInfoStyles.detailLabel,
-                { color: theme.textSecondary },
-              ]}
-            >
-              Jenis Layanan
-            </Text>
-            <Text
-              style={[
-                cleanerInfoStyles.detailValue,
-                { color: theme.textPrimary },
-              ]}
-            >
-              {serviceName}
-            </Text>
-          </View>
-
-          <View style={cleanerInfoStyles.divider} />
-
-          <View style={cleanerInfoStyles.detailRow}>
-            <Text
-              style={[
-                cleanerInfoStyles.detailLabel,
-                { color: theme.textSecondary },
-              ]}
-            >
-              Estimasi Durasi
-            </Text>
-            <Text
-              style={[
-                cleanerInfoStyles.detailValue,
-                { color: theme.textPrimary },
-              ]}
-            >
-              {durationMinutes} Menit
-            </Text>
-          </View>
-
-          <View style={cleanerInfoStyles.divider} />
-
-          <View style={cleanerInfoStyles.detailRow}>
-            <Text
-              style={[
-                cleanerInfoStyles.detailLabel,
-                { color: theme.textSecondary },
-              ]}
-            >
-              Total Biaya
-            </Text>
-            <Text style={cleanerInfoStyles.priceHighlight}>
-              Rp {servicePrice.toLocaleString("id-ID")}
-            </Text>
-          </View>
-        </View>
-
-        {/* Kartu Pilih Tanggal Sewa */}
-        <View
-          style={[
-            cleanerInfoStyles.sectionCard,
-            { backgroundColor: theme.cardBg, borderColor: theme.border },
-          ]}
-        >
-          <Text
-            style={[
-              cleanerInfoStyles.sectionTitle,
-              { color: theme.textPrimary },
-            ]}
-          >
-            Jadwal Penyewaan
-          </Text>
-
-          <TouchableOpacity
-            onPress={() => setShowDatePicker((prev) => !prev)}
-            disabled={!isAvailable}
-            style={[
-              cleanerInfoStyles.datePickerButton,
-              { backgroundColor: theme.bg, borderColor: theme.border },
-            ]}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[
-                cleanerInfoStyles.datePickerLabel,
-                { color: theme.textSecondary },
-              ]}
-            >
-              Tanggal Sewa
-            </Text>
-            <Text style={cleanerInfoStyles.datePickerValue}>
-              {formattedDate} ▾
-            </Text>
-          </TouchableOpacity>
-
-          {showDatePicker && (
-            <DateTimePicker
-              value={selectedDate}
-              mode="date"
-              display={Platform.OS === "ios" ? "spinner" : "default"}
-              minimumDate={new Date()}
-              onChange={handleDateChange}
-            />
-          )}
-        </View>
-
-        {/* Tombol Konfirmasi Sewa */}
-        <TouchableOpacity
-          onPress={handleConfirmBooking}
-          disabled={!isAvailable || submitting}
-          style={[
-            cleanerInfoStyles.confirmButton,
-            (!isAvailable || submitting) &&
-              cleanerInfoStyles.confirmButtonDisabled,
-          ]}
-          activeOpacity={0.8}
-        >
-          {submitting ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={cleanerInfoStyles.confirmButtonText}>
-              {isAvailable ? "Lanjutkan Checkout" : "Tidak Tersedia"}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
+        </>}
     </SafeAreaView>
   );
 }
