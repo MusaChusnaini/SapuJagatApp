@@ -1,0 +1,25 @@
+import { StyleSheet } from "react-native";
+
+export const bs = StyleSheet.create({
+  page: { flex: 1 },
+  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12, gap: 12 },
+  back: { padding: 11, borderRadius: 14, borderWidth: 1 },
+  heading: { fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
+  muted: { fontSize: 13, lineHeight: 19 },
+  scroll: { padding: 20, gap: 16, paddingBottom: 24 },
+  card: { borderRadius: 20, borderWidth: 1, padding: 17, gap: 12 },
+  title: { fontSize: 17, fontWeight: "800" },
+  label: { fontSize: 14, fontWeight: "700" },
+  text: { fontSize: 14, lineHeight: 21 },
+  input: { borderWidth: 1, borderRadius: 13, padding: 13, fontSize: 14, minHeight: 48 },
+  multiline: { minHeight: 85, textAlignVertical: "top" },
+  row: { flexDirection: "row", gap: 10, alignItems: "center" },
+  wrap: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  pill: { paddingVertical: 9, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1 },
+  action: { borderRadius: 14, justifyContent: "center", alignItems: "center", padding: 14, minHeight: 48, flexDirection: "row", gap: 7 },
+  actionText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  bottom: { paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, gap: 9 },
+  hero: { borderRadius: 22, padding: 20, gap: 9 },
+  price: { fontSize: 23, fontWeight: "800" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 14 },
+});
