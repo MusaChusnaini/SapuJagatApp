@@ -31,6 +31,7 @@ export async function addBookingToCalendar(params: {
   cleanerName: string;
   address: string;
   startDate: Date;
+  durationMinutes?: number;
 }): Promise<boolean> {
   try {
     const { status } = await Calendar.requestCalendarPermissionsAsync();
@@ -42,13 +43,13 @@ export async function addBookingToCalendar(params: {
     const target = calendars.find((c) => c.allowsModifications) ?? calendars[0];
     if (!target) return false;
 
-    const end = new Date(params.startDate.getTime() + 60 * 60 * 1000); // 1 jam
+    const end = new Date(params.startDate.getTime() + (params.durationMinutes ?? 60) * 60 * 1000);
     await Calendar.createEventAsync(target.id, {
-      title: `SapuJagat: ${params.cleanerName}`,
+      title: `SapuJagat: Permintaan kebersihan rumah - ${params.cleanerName}`,
       startDate: params.startDate,
       endDate: end,
       location: params.address,
-      notes: "Jadwal layanan kebersihan dari aplikasi SapuJagat",
+      notes: "Periksa status konfirmasi pesanan di SapuJagat sebelum jadwal.",
     });
     return true;
   } catch {
