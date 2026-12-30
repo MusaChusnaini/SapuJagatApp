@@ -19,7 +19,7 @@ export default function DashboardLocation() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Lokasi Saya</Text>
+      <Text style={styles.title}>Lokasi Hunian</Text>
       <Pressable style={styles.button} onPress={getLocation}>
         <Text style={styles.buttonText}>Ambil Lokasi</Text>
       </Pressable>

@@ -171,7 +171,7 @@ export function useNotificationLogic() {
 
       const token = tokenResult.data;
       setExpoPushToken(token);
-      console.log("[Expo Push Token]:", token);
+      console.log("[Push] Token perangkat berhasil diperoleh.");
       return token;
     } catch (err) {
       const message =
@@ -264,6 +264,34 @@ export function useNotificationLogic() {
     }
   }, []);
 
+  const scheduleHomeReminder = useCallback(async (params: {
+    bookingId: string;
+    date: Date;
+    demo?: boolean;
+  }): Promise<string | null> => {
+    try {
+      if (params.date.getTime() <= Date.now()) return null;
+      await ensureAndroidChannels();
+      if (!(await ensureNotificationPermission())) return null;
+
+      return await Notifications.scheduleNotificationAsync({
+        content: {
+          title: params.demo ? "Uji pengingat SapuJagat" : "Pengingat kebersihan rumah",
+          body: params.demo ? "Pengingat terjadwal berhasil diuji." : "Periksa status jadwal layanan rumah Anda.",
+          data: { type: "home_reminder", bookingId: params.bookingId },
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: params.date,
+          channelId: Platform.OS === "android" ? DEFAULT_CHANNEL_ID : undefined,
+        },
+      });
+    } catch {
+      return null;
+    }
+  }, [ensureAndroidChannels, ensureNotificationPermission]);
+
   return {
     expoPushToken,
     lastNotification,
@@ -273,5 +301,6 @@ export function useNotificationLogic() {
     setupExpoPushNotification,
     scheduleJobFinishedNotification,
     cancelJobFinishedNotification,
+    scheduleHomeReminder,
   };
 }

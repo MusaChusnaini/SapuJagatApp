@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { Alert } from "react-native";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
@@ -10,7 +10,6 @@ export const useLoginLogic = () => {
   const [isRegistering, setIsRegistering] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const router = useRouter();
 
   useEffect(() => {
     if (errorMsg) {
@@ -50,7 +49,11 @@ export const useLoginLogic = () => {
     const cleanEmail = email.trim();
     const cleanName = fullName.trim();
 
-    const validationError = validateInput(cleanEmail, password);
+    const validationError = validateInput(
+      cleanEmail,
+      password,
+    );
+
     if (validationError) {
       setErrorMsg(validationError);
       return;
@@ -61,72 +64,48 @@ export const useLoginLogic = () => {
 
     try {
       if (isRegistering) {
-        // ==========================================
-        // ALUR A: PENDAFTARAN AKUN BARU (SIGN UP)
-        // ==========================================
+        // REGISTRASI
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
-          password: password,
+          password,
           options: {
             data: {
               full_name: cleanName,
-              role: role,
+              requested_role: role,
             },
           },
         });
 
-        if (error) {
-          setErrorMsg(error.message);
-          return;
-        }
+        if (error) throw error;
 
-        // Trigger Supabase otomatis membuat baris di tabel 'profiles' dari options.data
-        if (data.user) {
-          console.log("Pendaftaran sukses! User ID:", data.user.id);
-          router.replace({
-            pathname: "/dashboard",
-            params: { currentRole: role },
-          });
+        // Menangani registrasi yang memerlukan verifikasi email.
+        if (!data.session) {
+          Alert.alert(
+            "Verifikasi email",
+            "Silakan cek email sebelum login.",
+          );
+
+          setIsRegistering(false);
         }
       } else {
-        // ==========================================
-        // ALUR B: MASUK AKUN (SIGN IN)
-        // ==========================================
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password: password,
-        });
-
-        if (error) {
-          setErrorMsg(error.message);
-          return;
-        }
-
-        if (data.user) {
-          // Ambil data role asli user dari tabel 'profiles'
-          const { data: profileData, error: profileError } = await supabase
-            .from("profiles")
-            .select("role")
-            .eq("id", data.user.id)
-            .single();
-
-          if (profileError) {
-            console.error("Gagal mengambil profil:", profileError.message);
-          }
-
-          const verifiedRole =
-            (profileData?.role as "customer" | "cleaner") || role;
-
-          console.log("Login sukses sebagai:", verifiedRole);
-          router.replace({
-            pathname: "/dashboard",
-            params: { currentRole: verifiedRole },
+        // LOGIN
+        const { error } =
+          await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password,
           });
-        }
+
+        if (error) throw error;
       }
-    } catch (err) {
-      setErrorMsg("Terjadi kesalahan jaringan. Coba lagi.");
-      console.error(err);
+
+      // AuthProvider akan memperbarui sesi.
+      // Stack.Protected mengatur navigasi secara otomatis.
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan jaringan.",
+      );
     } finally {
       setLoading(false);
     }
